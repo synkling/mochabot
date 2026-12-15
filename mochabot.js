@@ -150,12 +150,11 @@ function rebuildRoleLookups() {
 }
 rebuildRoleLookups();
 
-// Math quiz settings: periodically challenges a user with a simple algebra equation
+// Math quiz settings: periodically posts an algebra equation open for anyone to solve
 const MATH_QUIZ_CHANNEL_ID = process.env.MATH_QUIZ_CHANNEL_ID;
-const MATH_QUIZ_USER_ID = process.env.MATH_QUIZ_USER_ID;
 const MATH_QUIZ_INTERVAL_MS = 2 * 60 * 60 * 1000; // 2 hours
 
-// Guild the slash commands (/setup-roles, /toonie-math-time) are scoped to, instead of registering them globally
+// Guild the slash commands (/setup-roles, /math-time-open, etc.) are scoped to, instead of registering them globally
 const COMMAND_GUILD_ID = process.env.COMMAND_GUILD_ID;
 
 // Persists the ID of the posted reaction-role menu message across restarts
@@ -233,22 +232,6 @@ const guildSlashCommands = [
         .setName("setup-roles")
         .setDescription(
             "Posts the custom reaction role embed in the current channel.",
-        ),
-    new SlashCommandBuilder()
-        .setName("toonie-math-time")
-        .setDescription("Posts a random algebra equation for Toonie to solve.")
-        .addStringOption((option) =>
-            option
-                .setName("type")
-                .setDescription("Type of question (leave blank for random)")
-                .setRequired(false)
-                .addChoices(
-                    { name: "Random", value: "random" },
-                    { name: "Complex Polynomials", value: "polynomial" },
-                    { name: "Factoring Quadratics", value: "factoring" },
-                    { name: "Number Series", value: "series" },
-                    { name: "Function Analysis", value: "function" }
-                ),
         ),
     new SlashCommandBuilder()
         .setName("math-time-open")
@@ -1011,12 +994,11 @@ function randomNonZeroInt(min, max) {
 }
 
 /**
- * Posts an algebra equation to the given channel. If targetUserId is set, that user
- * is tagged and is the only one who can reveal the answer by replying; otherwise the
- * challenge is untagged and open for anyone to answer.
+ * Posts an algebra equation to the given channel. The challenge is untagged and
+ * open for anyone to answer.
  * @param {string} type - Question type: "polynomial", "factoring", "series", "function", or "random"
  */
-async function postMathChallenge(channel, targetUserId = MATH_QUIZ_USER_ID, type = "random") {
+async function postMathChallenge(channel, type = "random") {
     try {
         if (!channel) {
             console.error("Math quiz channel not found.");
@@ -1024,11 +1006,10 @@ async function postMathChallenge(channel, targetUserId = MATH_QUIZ_USER_ID, type
         }
 
         const { equation, answer, prompt } = generateAlgebraEquation(type);
-        const mention = targetUserId ? `<@${targetUserId}> ` : "";
         const message = await channel.send(
-            `${mention}${prompt}\n\`\`\`\n${equation}\n\`\`\``,
+            `${prompt}\n\`\`\`\n${equation}\n\`\`\``,
         );
-        activeMathChallenges.set(message.id, { answer, userId: targetUserId });
+        activeMathChallenges.set(message.id, { answer, userId: null });
         
         // Store in problem history
         const problemRecord = {
@@ -1048,7 +1029,7 @@ async function postMathChallenge(channel, targetUserId = MATH_QUIZ_USER_ID, type
 }
 
 /**
- * Wraps postMathChallenge for the 30-minute timer, which always posts to MATH_QUIZ_CHANNEL_ID
+ * Wraps postMathChallenge for the scheduled timer, which always posts to MATH_QUIZ_CHANNEL_ID
  * regardless of where a slash command might otherwise be run from.
  */
 async function postScheduledMathChallenge() {
@@ -1889,7 +1870,7 @@ async function refreshReactionRoleMenu(channel) {
     return { message: newMessage, created: true };
 }
 
-// Handles the setup-roles, toonie-math-time, math-time-open, say, and add-reaction-role slash commands
+// Handles the setup-roles, math-time-open, say, and add-reaction-role slash commands
 discordClient.on("interactionCreate", async (interaction) => {
     if (!interaction.isChatInputCommand()) return;
 
@@ -1923,18 +1904,10 @@ discordClient.on("interactionCreate", async (interaction) => {
         return;
     }
 
-    if (interaction.commandName === "toonie-math-time") {
-        await interaction.deferReply({ flags: MessageFlags.Ephemeral });
-        const questionType = interaction.options.getString("type") || "random";
-        await postMathChallenge(interaction.channel, MATH_QUIZ_USER_ID, questionType);
-        await interaction.editReply({ content: "Math challenge posted!" });
-        return;
-    }
-
     if (interaction.commandName === "math-time-open") {
         await interaction.deferReply({ flags: MessageFlags.Ephemeral });
         const questionType = interaction.options.getString("type") || "random";
-        await postMathChallenge(interaction.channel, null, questionType);
+        await postMathChallenge(interaction.channel, questionType);
         await interaction.editReply({ content: "Math challenge posted!" });
         return;
     }
