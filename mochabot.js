@@ -150,10 +150,6 @@ function rebuildRoleLookups() {
 }
 rebuildRoleLookups();
 
-// Math quiz settings: periodically posts an algebra equation open for anyone to solve
-const MATH_QUIZ_CHANNEL_ID = process.env.MATH_QUIZ_CHANNEL_ID;
-const MATH_QUIZ_INTERVAL_MS = 2 * 60 * 60 * 1000; // 2 hours
-
 // Guild the slash commands (/setup-roles, /math-time-open, etc.) are scoped to, instead of registering them globally
 const COMMAND_GUILD_ID = process.env.COMMAND_GUILD_ID;
 
@@ -360,8 +356,6 @@ discordClient.once("clientReady", async () => {
     } catch (error) {
         console.error("Failed to login to BlueSky:", error);
     }
-
-    setInterval(postScheduledMathChallenge, MATH_QUIZ_INTERVAL_MS);
 
     // Check for 28-day developer reminder every hour
     setInterval(sendDeveloperReminder, 60 * 60 * 1000);
@@ -1026,17 +1020,6 @@ async function postMathChallenge(channel, type = "random") {
     } catch (error) {
         console.error("Error posting math challenge:", error);
     }
-}
-
-/**
- * Wraps postMathChallenge for the scheduled timer, which always posts to MATH_QUIZ_CHANNEL_ID
- * regardless of where a slash command might otherwise be run from.
- */
-async function postScheduledMathChallenge() {
-    const channel = await discordClient.channels
-        .fetch(MATH_QUIZ_CHANNEL_ID)
-        .catch(() => null);
-    await postMathChallenge(channel);
 }
 
 /**
